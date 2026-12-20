@@ -10,7 +10,6 @@
 
 import { arrangement, layerFactors, type Emphasis, type Shape } from "../sounds/context.js";
 import type { NoiseLayer, SoundLayer, SoundRecipe, ToneLayer, Variation } from "../sounds/layers.js";
-import type { SoundName } from "../sounds/recipes.js";
 import { getNoise, NOISE_SECONDS, ROOM_SEND, type OutputBus } from "./output.js";
 
 export const SOURCE_STOP_PADDING = 0.05;
@@ -120,7 +119,7 @@ const NOTE_HANDOFF_TIME = 0.4;
  * time, like one key under one finger: playing it again releases the last play
  * instead of stacking on it. Other cues ring on. Owned by engine.ts.
  */
-export type Voices = Map<SoundName, { gain: GainNode; fade: number }>;
+export type Voices = Map<string, { gain: GainNode; fade: number }>;
 
 /** The Artasaka press lets go 85–95 ms after it presses; a play with no real let-go waits this long. */
 export const RELEASE_GAP = 0.09;
@@ -187,7 +186,7 @@ export function renderRecipe(
   context: AudioContext,
   getBus: () => OutputBus,
   voices: Voices,
-  sound: SoundName,
+  sound: string,
   played: Played,
   part: Part,
   ended?: () => void,
