@@ -263,24 +263,24 @@ export const chat = definePack({
   },
 });
 
-export const desk = combinePacks("desk", [wood, chat]);
+export const mySpecialTheme = combinePacks("mySpecialTheme", [wood, chat]);
 ```
 
 `extends` accepts a built-in name or one imported pack. It defaults to
 `"default"`. Parents need no separate registration. A combination starts
 with the first pack's complete palette. Later packs contribute only the cues
-they define directly, with the last definition winning. Here `desk` keeps
-Mech's other cues. Used as an overlay in `combinePacks("office", ["bubble", desk])`,
+they define directly, with the last definition winning. Here `mySpecialTheme` keeps
+Mech's other cues. Used as an overlay in `combinePacks("anotherTheme", ["bubble", mySpecialTheme])`,
 it contributes only `tap` and `messageSent`. Built-ins define all fourteen cues.
 
 ### Scoped playback
 
 ```ts
 import { createPlayer } from "cuelume";
-import { desk } from "./packs.js";
+import { mySpecialTheme } from "./packs.js";
 
-const widget = createPlayer([desk]);
-widget.setTheme("desk");
+const widget = createPlayer([mySpecialTheme]);
+widget.setTheme("mySpecialTheme");
 widget.play("messageSent");
 widget.setVolume(0.6);
 const unbind = widget.bind(document.querySelector("#chat")!);
@@ -288,7 +288,7 @@ const unbind = widget.bind(document.querySelector("#chat")!);
 ```
 
 ```html
-<section id="chat" data-cuelume-theme="desk">
+<section id="chat" data-cuelume-theme="mySpecialTheme">
   <button data-cuelume-tap="messageSent">Send</button>
 </section>
 ```
@@ -308,15 +308,15 @@ missing from the selected theme, playback skips it and warns in development
 
 ```ts
 import { registerPack, play, setTheme } from "cuelume";
-import { desk } from "./packs.js";
+import { mySpecialTheme } from "./packs.js";
 
 // TypeScript only. Declare each globally registered pack once in your app.
 declare module "cuelume" {
-  interface PackRegistry { desk: typeof desk }
+  interface PackRegistry { mySpecialTheme: typeof mySpecialTheme }
 }
 
-registerPack(desk);
-setTheme("desk");
+registerPack(mySpecialTheme);
+setTheme("mySpecialTheme");
 play("messageSent");
 play("tap", { theme: "mech" });
 ```

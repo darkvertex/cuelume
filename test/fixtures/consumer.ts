@@ -41,8 +41,8 @@ play("ping");
 // @ts-expect-error Scoped players do not see global declarations.
 createPlayer([]).play("messageSent");
 
-const desk = combinePacks("desk", ["default", glass]);
-const local = createPlayer([desk]);
+const mySpecialTheme = combinePacks("mySpecialTheme", ["default", glass]);
+const local = createPlayer([mySpecialTheme]);
 local.play("ping");
 // @ts-expect-error Only explicit overrides from glass apply when it is an overlay.
 local.play("messageSent");

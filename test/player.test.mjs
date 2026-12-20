@@ -18,7 +18,7 @@ const tone = frequency => ({ kind: "tone", waveform: "sine", frequency, attack: 
 const cue = frequency => ({ masterGain: 1, layers: [tone(frequency)] });
 const wood = definePack({ name: "wood", sounds: { tap: cue(300) } });
 const glass = definePack({ name: "glass", extends: wood, sounds: { ping: { ...cue(600), release: [tone(700)] } } });
-const desk = combinePacks("desk", [wood, glass]);
+const mySpecialTheme = combinePacks("mySpecialTheme", [wood, glass]);
 const base = definePack({ name: "base", sounds: { tap: cue(200), success: cue(400) } });
 
 test("a scoped player can use built-ins without registering a pack", async () => {
@@ -37,7 +37,7 @@ function startAudio() {
 test("nested packs carry explicit changes only, with the first pack as base", () => {
   startAudio();
   const overlay = combinePacks("overlay", [base, glass]);
-  const nested = combinePacks("nested", [base, desk]);
+  const nested = combinePacks("nested", [base, mySpecialTheme]);
   const player = audio.createPlayer([overlay, nested, glass]);
   player.setTheme("overlay");
   player.play("tap");
