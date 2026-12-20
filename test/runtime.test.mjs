@@ -2273,3 +2273,55 @@ test("a context reading running with its clock stopped is closed and replaced on
   play("tap");
   assert.equal(made.length, 2);
 });
+
+test("muting a player while waking preserves the other player's pending play", async context => {
+  context.after(restoreGlobals);
+  const audio = wakingContext();
+  setGlobal("setTimeout", () => 0);
+  setGlobal("window", { AudioContext: audio.Waking });
+  const { createPlayback } = await import("../dist/audio/engine.js?scoped-wake");
+  const first = createPlayback([]);
+  const second = createPlayback([]);
+  first.play();
+  second.play();
+  second.setEnabled(false);
+  await audio.wake();
+  assert.ok(audio.log.sources.length > 0);
+});
+
+test("the first press on a replacement context keeps its release", async context => {
+  context.after(restoreGlobals);
+  const { Context, log } = recordingContext();
+  let last;
+  class Device extends Context {
+    constructor() {
+      super();
+      last = this;
+    }
+  }
+  setGlobal("setTimeout", () => 0);
+  setGlobal("window", { AudioContext: Device });
+  const { play, press, release } = await import("../dist/audio/engine.js?replacement-press");
+  play();
+  last.state = "closed";
+  press("tap", { theme: "press" });
+  const count = log.sources.length;
+  release("tap");
+  assert.ok(log.sources.length > count);
+});
+
+test("custom names containing key codes cannot consume a keyboard release", async context => {
+  context.after(restoreGlobals);
+  const { Context, log } = recordingContext();
+  setGlobal("setTimeout", () => 0);
+  setGlobal("window", { AudioContext: Context });
+  const { definePack, knock } = await import("cuelume/authoring");
+  const { createPlayback } = await import("../dist/audio/engine.js?key-collision");
+  const cue = { masterGain: 1, layers: [knock(400, 0.1, 0.2)], release: [knock(300, 0.1, 0.2)] };
+  const player = createPlayback([definePack({ name: "keys", sounds: { ping: cue, "ping:KeyA": cue } })]);
+  player.setTheme("keys");
+  player.playInContext("ping", {}, {}, "press", "KeyA");
+  player.play("ping:KeyA");
+  player.playInContext("ping", {}, {}, "release", "KeyA");
+  assert.equal(log.sources.length, 4);
+});

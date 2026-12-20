@@ -5,7 +5,7 @@ function invalid(path: string, expected: string): never {
 }
 
 function checkNumber(path: string, value: number, minimum = -Infinity, maximum = Infinity): void {
-  if (!Number.isFinite(value) || value < minimum || value > maximum)
+  if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value)) || Math.fround(value) < minimum || value < minimum || value > maximum)
     invalid(path, `a finite number in [${minimum}, ${maximum}]`);
 }
 
@@ -55,7 +55,19 @@ export function validatedRecipe(path: string, source: SoundRecipe): SoundRecipe 
   if (recipe.walk !== undefined) {
     if (!Array.isArray(recipe.walk)) invalid(`${path}.walk`, "an array of semitone offsets");
     recipe.walk = [...recipe.walk];
-    recipe.walk.forEach((step, i) => checkNumber(`${path}.walk[${i}]`, step));
+    const notes = [...recipe.layers, ...(recipe.release ?? [])].filter(layer => layer.note);
+    recipe.walk.forEach((step, i) => {
+      const field = `${path}.walk[${i}]`;
+      checkNumber(field, step);
+      const ratio = 2 ** (step / 12);
+      for (const layer of notes) {
+        const frequency = layer.kind === "tone" ? layer.frequency : layer.filterFrequency;
+        // Web Audio stores frequency parameters as single-precision floats.
+        for (const hz of [frequency, layer.glideTo ?? frequency]) {
+          checkNumber(field, Math.fround(hz * ratio), Number.MIN_VALUE);
+        }
+      }
+    });
   }
   return recipe;
 }

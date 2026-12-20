@@ -29,11 +29,13 @@ test("invalid recipes identify the pack, cue and failing field at definition tim
     [{ layers: [] }, "layers"],
     [{ layers: [{ ...tone, waveform: "flute" }] }, "layers[0].waveform"],
     [{ layers: [{ ...tone, frequency: NaN }] }, "layers[0].frequency"],
+    [{ layers: [{ ...tone, frequency: 1e100 }] }, "layers[0].frequency"],
     [{ layers: [{ ...tone, glideTo: 0 }] }, "layers[0].glideTo"],
     [{ layers: [{ ...tone, from: "soft" }] }, "layers[0].from"],
     [{ release: [{ ...tap.layers[0], decay: Infinity }] }, "release[0].decay"],
     [{ vary: { pitch: 2, level: 0 } }, "vary.pitch"],
     [{ walk: [1, null] }, "walk[1]"],
+    [{ layers: [{ ...tone, note: true }], walk: [20000] }, "walk[0]"],
     [{ room: "loud" }, "room"],
   ]) {
     assert.throws(() => definePack({ name: "wood", sounds: { knock: { ...tap, ...fields } } }),

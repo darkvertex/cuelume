@@ -29,8 +29,8 @@ let sharedContext: AudioContext | null = null;
 let sharedBus: OutputBus | null = null;
 // Invalidate scoped state without keeping temporary players alive.
 let generation = 0;
-/** The latest play waiting for the context to start; earlier ones would all start at once and add up. */
-let waiting: { owner: Voices; played: Played; part: Part; askedAt: number; render: (part: Part) => void } | null = null;
+/** Collapse repeat plays during resume independently for each player. */
+const waiting = new Map<Voices, { played: Played; part: Part; askedAt: number; render: (part: Part) => void }>();
 let enabled = true;
 let globalVolume = 1;
 
@@ -52,7 +52,7 @@ export function setEnabled(value: boolean): void {
   if (value) return;
   disarm();
   generation++;
-  waiting = null;
+  waiting.clear();
   if (sharedContext && sharedBus) silence(sharedContext, sharedBus.live);
   // nothing left to ring out, so let go of the audio device now; otherwise the last play's end does
   if (sharedContext && sounding === 0) suspend(sharedContext);
@@ -109,11 +109,13 @@ function onGesture(): void {
   } else void wake(context);
 }
 
-/** Plays the cue waiting on the context, if it is still fresh. */
+/** Plays each player’s latest cue if it is still fresh. */
 function flush(context: AudioContext): void {
-  const next = waiting;
-  waiting = null;
-  if (next && enabled && context.state === "running" && now() - next.askedAt <= STALE_CUE_MS) next.render(next.part);
+  if (context !== sharedContext || !enabled || context.state !== "running") return;
+  for (const next of waiting.values()) {
+    if (now() - next.askedAt <= STALE_CUE_MS) next.render(next.part);
+  }
+  waiting.clear();
 }
 
 /**
@@ -179,7 +181,7 @@ function forget(context: AudioContext): void {
   sharedContext = null;
   sharedBus = null;
   generation++;
-  waiting = null;
+  waiting.clear();
   sounding = 0;
   suspending = false;
   clearTimeout(idleTimer);
@@ -362,6 +364,7 @@ export function createPlayback(packs: readonly Pack[]) {
   function playInContext(sound: unknown, options: PlayOptions | undefined, interaction: Context, part: Part = "both", gesture?: string): void {
     const name = resolveSound(sound);
     if (!enabled || !localEnabled || !name) return;
+    if (sharedContext?.state === "closed") forget(sharedContext);
     if (seen !== generation) {
       voices.latest.clear();
       voices.live.clear();
@@ -374,7 +377,7 @@ export function createPlayback(packs: readonly Pack[]) {
       return;
     }
 
-    const holding = gesture ? `${name}:${gesture}` : name;
+    const holding = gesture ? JSON.stringify([name, gesture]) : `cue:${name}`;
     let played: Played;
     if (part === "release") {
       const pressed = held.get(holding);
@@ -411,12 +414,15 @@ export function createPlayback(packs: readonly Pack[]) {
     if (ready(context)) {
       start(part);
     } else {
-      // Every play still asks to resume (inside its own gesture), but only the latest one sounds when
+      // Every play still asks to resume (inside its own gesture), but only the latest per player sounds when
       // the context starts: each waiting play would otherwise start at the same instant and add up.
       // A release joins its own waiting press into the whole cue; it never replaces another cue.
-      if (part !== "release" || !waiting)
-        waiting = { owner: voices, played, part, askedAt: now(), render: start };
-      else if (waiting.played === played && waiting.part === "press") waiting.part = "both";
+      const pending = waiting.get(voices);
+      if (part !== "release" || !pending) {
+        waiting.set(voices, { played, part, askedAt: now(), render: start });
+      } else if (pending.played === played && pending.part === "press") {
+        pending.part = "both";
+      }
       void wake(context);
       // off a gesture's call stack resume() can stay pending: the next gesture that counts starts it
       arm();
@@ -438,7 +444,7 @@ export function createPlayback(packs: readonly Pack[]) {
       if (value) return;
       held.clear();
       voices.latest.clear();
-      if (waiting?.owner === voices) waiting = null;
+      waiting.delete(voices);
       if (sharedContext && seen === generation) silence(sharedContext, voices.live);
     },
   };
