@@ -190,6 +190,7 @@ export function renderRecipe(
   played: Played,
   part: Part,
   ended?: () => void,
+  localLive?: Set<GainNode>,
 ): boolean {
   const { recipe, volume } = played;
   const layers = layersFor(played, part);
@@ -205,6 +206,7 @@ export function renderRecipe(
   send.gain.value = ROOM_SEND * (recipe.room ?? 1);
   master.connect(send).connect(room);
   bus.live.add(master);
+  localLive?.add(master);
 
   // a release rings with its press rather than replacing it
   if (part !== "release") {
@@ -232,6 +234,7 @@ export function renderRecipe(
     finished = true;
     if (voices.get(sound)?.gain === master) voices.delete(sound);
     bus.live.delete(master);
+    localLive?.delete(master);
     master.disconnect();
     send.disconnect();
     ended?.();

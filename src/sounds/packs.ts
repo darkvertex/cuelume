@@ -25,7 +25,9 @@ function read(source: Source) {
 }
 
 export function getRecipes(pack: Pack): Recipes {
-  return read(pack).all;
+  const data = contents.get(pack);
+  if (!data) throw new TypeError("Expected a pack created by cuelume");
+  return data.all;
 }
 
 function validName(name: string): boolean {
