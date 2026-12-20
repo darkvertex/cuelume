@@ -61,7 +61,16 @@ const CLICK_SELECTOR = Object.keys(CLICK_CUES).map((attr) => `[${attr}]`).join()
 
 /** Each bound root: how many callers hold it, and the signal that removes its listeners. */
 const bound = new WeakMap<ParentNode, { holders: number; listeners: AbortController }>();
-const handledEvents = new WeakSet<Event>();
+
+/** Capture visits ancestors first. Only the nearest bound root gets to interpret the event. */
+function owns(root: ParentNode, event: Event): boolean {
+  for (const node of event.composedPath?.() ?? []) {
+    if (node === root) break;
+    if (bound.has(node as ParentNode)) return false;
+  }
+  return true;
+}
+
 const lastPlayed = { hover: -Infinity, type: -Infinity };
 /** The last selected index per select group, so the next pick knows which way it moved. */
 const lastSelected = new WeakMap<Element, number>();
@@ -201,10 +210,9 @@ function listen(root: ParentNode, signal: AbortSignal, eventName: string, find: 
   (root as EventTarget).addEventListener(
     eventName,
     (event) => {
-      if (handledEvents.has(event)) return;
+      if (!owns(root, event)) return;
       const found = find(event);
       if (!found) return;
-      handledEvents.add(event);
       const [element, attr, fallback, context = {}, part] = found;
       const emphasis = element.closest("[data-cuelume-emphasis]")?.getAttribute("data-cuelume-emphasis");
       const theme = element.closest("[data-cuelume-theme]")?.getAttribute("data-cuelume-theme");

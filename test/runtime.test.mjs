@@ -1184,7 +1184,7 @@ test("binding is delegated, dynamic, idempotent, and plays one cue per action", 
   });
 
   const root = new FakeElement();
-  const { bind } = await import(`../dist/interactions/bind.js?binding=${Date.now()}`);
+  const { bind } = await import("cuelume");
   const { setEnabled } = await import("../dist/audio/engine.js");
   bind(root);
   bind(root);
@@ -1590,6 +1590,23 @@ test("binding is delegated, dynamic, idempotent, and plays one cue per action", 
   played(1, () => root.emit("keydown", keys, { key: "d", code: "KeyD" }));
   played(0, () => root.emit("keyup", root, { key: "d", code: "KeyD" }));
   played(0, () => root.emit("keyup", keys, { key: "d", code: "KeyD" }));
+
+  // Capture visits the outer listener first. A bound subtree owns its interactions
+  // even if its own listeners find nothing to play.
+  const wrapper = new FakeElement(root, "DIV", { "data-cuelume-tap": "" });
+  const widget = new FakeElement(wrapper);
+  const target = new FakeElement(widget, "BUTTON");
+  const click = () => {
+    const path = [target, widget, wrapper, root];
+    const event = { target, composedPath: () => path };
+    for (const node of [...path].reverse()) {
+      for (const listener of node.listeners.get("click") ?? []) listener(event);
+    }
+  };
+  const unbind = bind(widget);
+  played(0, click);
+  unbind();
+  played(1, click);
 
   // bind() hands back its undo. A root stays bound until every caller has let go, an undo counts once,
   // and the root can be bound again afterwards.
