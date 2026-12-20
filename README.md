@@ -299,10 +299,13 @@ wins, and global, player and per-play volumes multiply. A player's own
 `setEnabled(false)` silences just that player. It also has `unlock`, `press`
 and `release`. A release keeps the recipe chosen for its press.
 
-The closest bound root owns the interaction even if its theme lacks the cue.
-Unbind before giving the same root to a different player. If a known cue is
-missing from the selected theme, playback skips it and warns in development
+If you call `bind()` for the whole page and `widget.bind(...)` for the chat,
+only the chat widget handles clicks on **Send**. If the widget knows
+`messageSent` but its selected theme leaves it out, the click stays silent.
+The page won’t play a backup sound. In development, Cuelume logs a warning
 (`import.meta.env.DEV` or `NODE_ENV=development`).
+
+To use a different player for the same chat section, call `unbind()` first.
 
 ### Global playback
 
