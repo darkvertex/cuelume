@@ -194,13 +194,13 @@ function forget(context: AudioContext): void {
 }
 
 /** Renders a play and keeps the context running until it has been let go. */
-function render(voices: Voices, live: Set<GainNode>, context: AudioContext, getBus: () => OutputBus, name: string, played: Played, part: Part): void {
+function render(voices: Voices, context: AudioContext, getBus: () => OutputBus, name: string, played: Played, part: Part): void {
   const ended = () => {
     // a play still ending on a forgotten context doesn't count against the fresh one
     if (context === sharedContext && --sounding === 0) idleSoon(context);
   };
   watchClock(context);
-  if (!renderRecipe(context, getBus, voices, name, played, part, ended, live)) return;
+  if (!renderRecipe(context, getBus, voices, name, played, part, ended)) return;
   clearTimeout(idleTimer);
   sounding++;
 }
@@ -302,8 +302,7 @@ export function createPlayback(packs: readonly Pack[]) {
   let activeTheme = "default";
   let localEnabled = true;
   let localVolume = 1;
-  const voices: Voices = new Map();
-  const live = new Set<GainNode>();
+  const voices: Voices = { latest: new Map(), live: new Set() };
   let seen = generation;
 
   /** When each cue last played, for cadence and the walk. Page memory only; never stored. */
@@ -364,8 +363,8 @@ export function createPlayback(packs: readonly Pack[]) {
     const name = resolveSound(sound);
     if (!enabled || !localEnabled || !name) return;
     if (seen !== generation) {
-      voices.clear();
-      live.clear();
+      voices.latest.clear();
+      voices.live.clear();
       held.clear();
       seen = generation;
     }
@@ -406,15 +405,17 @@ export function createPlayback(packs: readonly Pack[]) {
     // ponytail: bus built lazily inside render, only once a layer will actually sound
     const getBus = () => (sharedBus ??= createOutput(context));
 
+    const start = (as: Part) => render(voices, context, getBus, name, played, as);
+
     // a context about to suspend is resumed first, not rendered into
     if (ready(context)) {
-      render(voices, live, context, getBus, name, played, part);
+      start(part);
     } else {
       // Every play still asks to resume (inside its own gesture), but only the latest one sounds when
       // the context starts: each waiting play would otherwise start at the same instant and add up.
       // A release joins its own waiting press into the whole cue; it never replaces another cue.
       if (part !== "release" || !waiting)
-        waiting = { owner: voices, played, part, askedAt: now(), render: (as) => render(voices, live, context, getBus, name, played, as) };
+        waiting = { owner: voices, played, part, askedAt: now(), render: start };
       else if (waiting.played === played && waiting.part === "press") waiting.part = "both";
       void wake(context);
       // off a gesture's call stack resume() can stay pending: the next gesture that counts starts it
@@ -436,9 +437,9 @@ export function createPlayback(packs: readonly Pack[]) {
       localEnabled = value;
       if (value) return;
       held.clear();
-      voices.clear();
+      voices.latest.clear();
       if (waiting?.owner === voices) waiting = null;
-      if (sharedContext && seen === generation) silence(sharedContext, live);
+      if (sharedContext && seen === generation) silence(sharedContext, voices.live);
     },
   };
 }

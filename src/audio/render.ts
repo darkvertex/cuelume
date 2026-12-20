@@ -119,7 +119,10 @@ const NOTE_HANDOFF_TIME = 0.4;
  * time, like one key under one finger: playing it again releases the last play
  * instead of stacking on it. Other cues ring on. Owned by engine.ts.
  */
-export type Voices = Map<string, { gain: GainNode; fade: number }>;
+export type Voices = {
+  latest: Map<string, { gain: GainNode; fade: number }>;
+  live: Set<GainNode>;
+};
 
 /** The Artasaka press lets go 85–95 ms after it presses; a play with no real let-go waits this long. */
 export const RELEASE_GAP = 0.09;
@@ -190,7 +193,6 @@ export function renderRecipe(
   played: Played,
   part: Part,
   ended?: () => void,
-  localLive?: Set<GainNode>,
 ): boolean {
   const { recipe, volume } = played;
   const layers = layersFor(played, part);
@@ -206,17 +208,17 @@ export function renderRecipe(
   send.gain.value = ROOM_SEND * (recipe.room ?? 1);
   master.connect(send).connect(room);
   bus.live.add(master);
-  localLive?.add(master);
+  voices.live.add(master);
 
   // a release rings with its press rather than replacing it
   if (part !== "release") {
-    const last = voices.get(sound);
+    const last = voices.latest.get(sound);
     if (last) {
       last.gain.gain.setValueAtTime(last.gain.gain.value, now);
       last.gain.gain.exponentialRampToValueAtTime(0.0001, now + last.fade);
     }
     const fade = recipe.layers.some((layer) => layer.note) ? NOTE_HANDOFF_TIME : HANDOFF_TIME;
-    voices.set(sound, { gain: master, fade });
+    voices.latest.set(sound, { gain: master, fade });
   }
 
   const sources = layers.map((layer) => {
@@ -232,9 +234,9 @@ export function renderRecipe(
   const cleanup = () => {
     if (finished) return;
     finished = true;
-    if (voices.get(sound)?.gain === master) voices.delete(sound);
+    if (voices.latest.get(sound)?.gain === master) voices.latest.delete(sound);
     bus.live.delete(master);
-    localLive?.delete(master);
+    voices.live.delete(master);
     master.disconnect();
     send.disconnect();
     ended?.();

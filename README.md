@@ -336,7 +336,10 @@ recipes only. Audio files are unsupported.
 `cuelume/authoring` exports `Pack`, `SoundRecipe`, `SoundLayer`, `ToneLayer`,
 `NoiseLayer` and `Variation`. Compose raw layers with helpers such as `struck`,
 `click`, `ring`, `air`, `thud` and `note`. Spread helpers that return arrays
-into `layers`. Use seconds for timings and Hz for frequencies. `definePack`
+into `layers`. For example, `struck(440, 0.12, 0.04, BAR)` produces a bright
+bar strike. Substitute `MALLET` for a rounder tone. Set `filterQ: FLAT_Q` on
+a low-pass noise layer for a flat response or `room: LANDED` on a recipe
+to double its room send. Use seconds for timings and Hz for frequencies. `definePack`
 copies and validates recipes once, reporting the pack, cue and invalid field.
 The helpers follow Cuelume's package version. Incompatible signatures and
 deliberate, perceptible changes to their sonic character are breaking changes.

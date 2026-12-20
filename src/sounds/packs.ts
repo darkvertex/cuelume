@@ -19,15 +19,17 @@ const contents = new WeakMap<Pack, { all: Recipes; own: Recipes }>();
 
 function read(source: Source) {
   if (isThemeName(source)) return { all: THEMES[source], own: THEMES[source] };
-  const data = contents.get(source);
-  if (!data) throw new TypeError("Expected a built-in theme or a pack created by cuelume");
+  return packData(source);
+}
+
+function packData(pack: Pack) {
+  const data = contents.get(pack);
+  if (!data) throw new TypeError("Expected a theme pack created by cuelume");
   return data;
 }
 
 export function getRecipes(pack: Pack): Recipes {
-  const data = contents.get(pack);
-  if (!data) throw new TypeError("Expected a pack created by cuelume");
-  return data.all;
+  return packData(pack).all;
 }
 
 function validName(name: string): boolean {

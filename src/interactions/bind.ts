@@ -77,7 +77,8 @@ function owns(root: ParentNode, event: Event): boolean {
 
 /** The last selected index per select group, so the next pick knows which way it moved. */
 const lastSelected = new WeakMap<Element, number>();
-type Match = [element: HTMLElement, attr: string, fallback: SoundName, context?: Context, part?: Part] | null;
+type Target = [element: HTMLElement, attr: string, fallback: SoundName];
+type Match = [...Target, context?: Context, part?: Part] | null;
 
 function isMouse(event: PointerEvent): boolean {
   return (
@@ -170,7 +171,7 @@ function isTypingKey(event: KeyboardEvent, field: HTMLElement): boolean {
   return event.key.length === 1;
 }
 
-function match(root: ParentNode, event: Event, attr: string, fallback: SoundName): Match {
+function match(root: ParentNode, event: Event, attr: string, fallback: SoundName): Target | null {
   if (!(event.target instanceof Element)) return null;
   const element = event.target.closest<HTMLElement>(`[${attr}]`);
   return element && (root as Node).contains(element) ? [element, attr, fallback] : null;
@@ -314,7 +315,7 @@ function bindRoot(player: Player, root?: ParentNode): () => void {
       return [element, attr, CLICK_CUES[attr], { input: "mouse", direction: direction(element, attr, inside, true) }, "press"];
     }
     const legacy = match(scope, event, "data-cuelume-press", "tap");
-    return legacy && [legacy[0], legacy[1], legacy[2], { input: inputMethod(event) }];
+    return legacy && [...legacy, { input: inputMethod(event) }];
   });
 
   scope.addEventListener("pointercancel", (event) => {
@@ -324,8 +325,8 @@ function bindRoot(player: Player, root?: ParentNode): () => void {
   listen("change", (event) => {
     const found = match(scope, event, "data-cuelume-select", "select");
     if (!found || !isNativeControl(found[0])) return null;
-    const [element, attr, fallback] = found;
-    return [element, attr, fallback, { direction: moved(element, (element as HTMLSelectElement).selectedIndex) }];
+    const [element] = found;
+    return [...found, { direction: moved(element, (element as HTMLSelectElement).selectedIndex) }];
   });
 
   listen("keydown", (event) => {
@@ -337,15 +338,14 @@ function bindRoot(player: Player, root?: ParentNode): () => void {
     const key = event as KeyboardEvent;
     if (!isTypingKey(key, found[0]) || throttled("type", TYPE_GAP_MS)) return null;
     typed.add(key.code);
-    const [element, attr, fallback] = found;
-    return [element, attr, fallback, { key: keyRole(key.key) }, "press"];
+    return [...found, { key: keyRole(key.key) }, "press"];
   });
 
   listen("keyup", (event) => {
     // the key is done wherever it lifts, even if focus left the field
     if (!typed.delete((event as KeyboardEvent).code)) return null;
     const found = match(scope, event, "data-cuelume-type", "type");
-    return found && found[0] === event.target ? [found[0], found[1], found[2], {}, "release"] : null;
+    return found && found[0] === event.target ? [...found, {}, "release"] : null;
   });
 
   listen("pointerenter", (event) => {
