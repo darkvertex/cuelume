@@ -1134,7 +1134,9 @@ test("binding is delegated, dynamic, idempotent, and plays one cue per action", 
       options?.signal?.addEventListener("abort", () => listeners.splice(listeners.indexOf(listener), 1));
     }
     emit(type, target = this, options = {}) {
-      const event = { target, relatedTarget: null, pointerType: "mouse", key: "a", ...options };
+      const path = [];
+      for (let node = target; node; node = node.parent) path.push(node);
+      const event = { target, composedPath: () => path, relatedTarget: null, pointerType: "mouse", key: "a", ...options };
       for (const listener of this.listeners.get(type) ?? []) listener(event);
     }
     setAttribute(name, value = "") {
@@ -1607,6 +1609,28 @@ test("binding is delegated, dynamic, idempotent, and plays one cue per action", 
   played(0, click);
   unbind();
   played(1, click);
+
+  const { createPlayer } = await import("cuelume");
+  const { definePack, knock } = await import("cuelume/authoring");
+  const pack = definePack({
+    name: "widget",
+    sounds: {
+      messageSent: { masterGain: 0.137, layers: [knock(300, 0.02, 0.1)], release: [knock(400, 0.01, 0.1)] },
+    },
+  });
+  const player = createPlayer([pack]);
+  const detach = player.bind(widget);
+  assert.throws(() => bind(widget), /player/);
+  target.setAttribute("data-cuelume-tap", "messageSent");
+  player.setTheme("default");
+  played(0, click); // known to the player but missing from its selected theme
+  widget.setAttribute("data-cuelume-theme", "widget");
+  assert.equal(played(1, click), 0.137);
+  played(1, () => widget.emit("pointerdown", target));
+  widget.removeAttribute("data-cuelume-theme");
+  played(1, click); // release uses the theme captured on press
+  detach();
+  assert.equal(played(1, click), gainOf("tap")); // outer catalog has no such cue
 
   // bind() hands back its undo. A root stays bound until every caller has let go, an undo counts once,
   // and the root can be bound again afterwards.
